@@ -60,15 +60,9 @@ button,.btn{cursor:pointer}
 <label>توکن دسترسی<input id="token" type="password" dir="ltr"></label>
 <label><input type="checkbox" id="orig"> آپلود عکس با کیفیت اصلی</label><br><br>
 <button class="main">ذخیره</button></form>
-<div class="panel">موسیقی ملایم اسلایدشو (رادیوی آنلاین)<br>
-<select id="station" aria-label="ایستگاه موسیقی">
-<option value="https://stream.epic-piano.com/solo-piano">پیانوی تک‌نواز</option>
-<option value="https://stream.epic-piano.com/chillout-piano">پیانوی آرام</option>
-<option value="https://radio.hearme.fm/listen/hearme.fm_-_classical_guitar_works/stream">گیتار کلاسیک ۱</option>
-<option value="https://listen.radioking.com/radio/119251/stream/158701">گیتار کلاسیک ۲</option>
-</select> <button id="test">آزمایش پخش</button></div>
+<div class="panel">آهنگ پس‌زمینه: فایل <b dir="ltr">music/music.mp3</b> در مخزن<br><button id="test">آزمایش پخش</button></div>
 </section>
-<audio id="music" preload="none"></audio>
+<audio id="music" loop preload="none"></audio>
 <dialog id="view"><div id="stage"></div>
 <div class="row" id="times">ثانیه:<button data-s="2">۲</button><button data-s="3">۳</button><button data-s="5">۵</button><button data-s="8">۸</button><button data-s="12">۱۲</button></div>
 <div class="row" dir="ltr">
@@ -212,18 +206,14 @@ function next(){
   draw(bag.splice(Math.random()*bag.length|0,1)[0]);
 }
 const prev=()=>{if(past.length)draw(past.pop())};
-const station=$('#station');
-try{station.value=localStorage.getItem('albumStation')||station.value}catch(e){}
-if(!station.value)station.selectedIndex=0;
 function sound(){
   if(muted){music.pause();return}
-  music.onerror=()=>say('این ایستگاه پخش نشد. ایستگاه دیگری انتخاب کنید.');
+  music.onerror=()=>say('آهنگ پیدا نشد. فایل music/music.mp3 را بررسی کنید.');
   music.onplaying=()=>say('');
-  music.src=station.value;
+  if(!music.getAttribute('src'))music.src='music/music.mp3';
   music.play().catch(()=>{});
 }
 function quiet(){music.onerror=null;music.pause();music.removeAttribute('src');music.load();say('');$('#test').textContent='آزمایش پخش'}
-station.onchange=()=>{try{localStorage.setItem('albumStation',station.value)}catch(e){}quiet()};
 $('#test').onclick=()=>{
   if(!music.paused){quiet();return}
   muted=false;$('#mute').textContent='موسیقی: روشن';say('در حال اتصال…');sound();$('#test').textContent='توقف';
