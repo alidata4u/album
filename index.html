@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>آلبوم‌های  من</title>
+<title>آلبوم‌های من</title>
 <link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Vazirmatn:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--ink:#f3ecdd;--mute:#b9b3c4;--line:#6d5f45;--card:#211d2d;--accent:#e6c677;--gold:linear-gradient(135deg,#8a6a2f,#f7e3a1 35%,#b8913f 55%,#fff3c4 75%,#94722f);--silver:linear-gradient(180deg,#fff,#c9ced8 45%,#8b93a3 55%,#dfe3ea)}
@@ -16,7 +16,7 @@ nav button{flex:1;border:0;background:none}
 nav button.on,.main{background:var(--gold);color:#241a06;font-weight:600}
 header,.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:22px}
 header h1,.bar h1{margin-inline-end:auto}
-button,input,.btn{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:30px;padding:7px 16px}
+button,input,select,.btn{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:30px;padding:7px 16px}
 button.main,.btn.main{color:#241a06;background:var(--gold);border:0}
 button,.btn{cursor:pointer}
 :focus-visible{outline:3px solid #fff3c4;outline-offset:2px}
@@ -60,9 +60,15 @@ button,.btn{cursor:pointer}
 <label>توکن دسترسی<input id="token" type="password" dir="ltr"></label>
 <label><input type="checkbox" id="orig"> آپلود عکس با کیفیت اصلی</label><br><br>
 <button class="main">ذخیره</button></form>
-<div class="panel">موسیقی اسلایدشو (فایل MP3، حداکثر ۱۵ مگابایت)<br><label class="btn main">انتخاب موسیقی<input id="song" type="file" accept="audio/*" hidden></label> <span id="songName"></span></div>
+<div class="panel">موسیقی ملایم اسلایدشو (رادیوی آنلاین)<br>
+<select id="station" aria-label="ایستگاه موسیقی">
+<option value="https://stream.epic-piano.com/solo-piano">پیانوی تک‌نواز</option>
+<option value="https://stream.epic-piano.com/chillout-piano">پیانوی آرام</option>
+<option value="https://radio.hearme.fm/listen/hearme.fm_-_classical_guitar_works/stream">گیتار کلاسیک ۱</option>
+<option value="https://listen.radioking.com/radio/119251/stream/158701">گیتار کلاسیک ۲</option>
+</select> <button id="test">آزمایش پخش</button></div>
 </section>
-<audio id="music" loop></audio>
+<audio id="music" preload="none"></audio>
 <dialog id="view"><div id="stage"></div>
 <div class="row" id="times">ثانیه:<button data-s="2">۲</button><button data-s="3">۳</button><button data-s="5">۵</button><button data-s="8">۸</button><button data-s="12">۱۲</button></div>
 <div class="row" dir="ltr">
@@ -206,27 +212,35 @@ function next(){
   draw(bag.splice(Math.random()*bag.length|0,1)[0]);
 }
 const prev=()=>{if(past.length)draw(past.pop())};
+const station=$('#station');
+try{station.value=localStorage.getItem('albumStation')||station.value}catch(e){}
+if(!station.value)station.selectedIndex=0;
 function sound(){
-  if(!data.music||muted){music.pause();return}
-  if(music.dataset.p!==data.music){
-    music.dataset.p=data.music;music.src=raw(data.music);
-    music.onerror=()=>{music.onerror=null;music.src=data.music;sound()};
-  }
+  if(muted){music.pause();return}
+  music.onerror=()=>say('این ایستگاه پخش نشد. ایستگاه دیگری انتخاب کنید.');
+  music.onplaying=()=>say('');
+  music.src=station.value;
   music.play().catch(()=>{});
 }
+function quiet(){music.onerror=null;music.pause();music.removeAttribute('src');music.load();say('');$('#test').textContent='آزمایش پخش'}
+station.onchange=()=>{try{localStorage.setItem('albumStation',station.value)}catch(e){}quiet()};
+$('#test').onclick=()=>{
+  if(!music.paused){quiet();return}
+  muted=false;$('#mute').textContent='موسیقی: روشن';say('در حال اتصال…');sound();$('#test').textContent='توقف';
+};
 function show(i){
   past=[];bag=[];playing=true;$('#stage').innerHTML='';
   view.showModal();draw(i);plan();sound();
 }
-view.onclose=()=>{clearTimeout(timer);ticket++;music.pause()};
+view.onclose=()=>{clearTimeout(timer);ticket++;quiet()};
 function page(settings){
+  quiet();
   $('#settings').hidden=!settings;$('#albums').hidden=settings;
   $('#set').classList.toggle('on',settings);$('#home').classList.toggle('on',!settings);
 }
 function openSettings(){
   for(const k of ['owner','repo','branch','token'])$('#'+k).value=cfg[k];
-  $('#orig').checked=cfg.orig;$('#songName').textContent=data.music?'موسیقی انتخاب شده است':'';
-  page(true);
+  $('#orig').checked=cfg.orig;page(true);
 }
 $('#set').onclick=openSettings;
 $('#home').onclick=()=>{cur=null;page(false);render()};
@@ -237,14 +251,6 @@ $('#form').onsubmit=e=>{
   try{localStorage.setItem('albumCfg',JSON.stringify(cfg))}catch(e){}
   data={albums:[]};cur=null;page(false);load();
 };
-$('#song').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)run(async()=>{
-  if(f.size>15e6)throw new Error('فایل موسیقی بزرگ‌تر از ۱۵ مگابایت است');
-  const path=`music/${uid()}.${f.name.split('.').pop().toLowerCase()}`,old=data.music;
-  await api(path,'PUT',{message:'add music',content:await b64(f)});
-  await save(d=>d.music=path);
-  if(old)await remove(old);
-  $('#songName').textContent=f.name+' ذخیره شد';
-})};
 $('#new').onclick=()=>{const name=prompt('نام آلبوم:')?.trim();if(name)run(()=>save(d=>d.albums.push({id:uid(),name,photos:[]})))};
 $('#q').oninput=render;
 $('#app').onclick=e=>{
